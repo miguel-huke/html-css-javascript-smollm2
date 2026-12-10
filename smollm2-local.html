@@ -1,0 +1,1009 @@
+﻿<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101114">
+  <meta name="description" content="SMOL LOCAL — uma IA compacta que roda no seu navegador.">
+  <title>SMOL LOCAL</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --bg: #101114; --surface: #17181d; --surface-2: #1e2026; --line: #2c2e35;
+      --text: #f4f3ef; --muted: #9698a2; --accent: #c7f36b; --accent-ink: #19200d;
+      --danger: #ff8d86; --radius: 16px;
+      background: var(--bg); color: var(--text); font-synthesis: none;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { min-width: 320px; min-height: 100vh; min-height: 100dvh; margin: 0; }
+    button, textarea { font: inherit; }
+    button { color: inherit; }
+    button:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .shell { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: 264px minmax(0, 1fr); }
+    .sidebar { background: #141519; border-right: 1px solid var(--line); padding: 22px 16px; display: flex; flex-direction: column; gap: 24px; z-index: 3; }
+    .brand { display: flex; align-items: center; gap: 10px; padding: 2px 5px; font-size: 14px; font-weight: 760; letter-spacing: .12em; }
+    .brand-mark { width: 27px; height: 27px; display: grid; place-items: center; color: var(--accent-ink); background: var(--accent); border-radius: 9px; font-size: 15px; letter-spacing: -.08em; }
+    .new-chat { display: flex; align-items: center; justify-content: center; gap: 9px; border: 1px solid #3a3c44; background: var(--surface-2); border-radius: 12px; min-height: 44px; cursor: pointer; font-size: 13px; font-weight: 650; }
+    .new-chat:hover:not(:disabled) { border-color: #686b75; background: #25272e; }
+    .new-chat:disabled, .clear-history:disabled { opacity: .42; cursor: not-allowed; }
+    .section-label { display: flex; align-items: center; justify-content: space-between; padding: 0 7px; color: var(--muted); text-transform: uppercase; letter-spacing: .12em; font-size: 10px; font-weight: 700; }
+    .history-empty { margin: 12px 7px; color: #777984; font-size: 12px; line-height: 1.55; }
+    .history-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+    .history-list button { width: 100%; padding: 9px 10px; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; border: 1px solid transparent; border-radius: 9px; background: transparent; color: #b8b9c0; cursor: pointer; font-size: 11px; }
+    .history-list button:hover, .history-list button[aria-current="true"] { border-color: var(--line); background: var(--surface); color: var(--text); }
+    .history-item { display: grid; grid-template-columns: minmax(0,1fr) 28px 28px; align-items: center; gap: 2px; }
+    .history-item .history-open { overflow: hidden; text-overflow: ellipsis; }
+    .history-item .history-action { width: 26px; height: 28px; padding: 0; display: grid; place-items: center; color: #858791; font-size: 13px; }
+    .history-item .history-action:hover { color: var(--text); }
+    .history-item .history-delete:hover { color: var(--danger); }
+    .clear-history { margin: 5px 7px 0; padding: 7px 0; border: 0; background: transparent; color: #858791; cursor: pointer; text-align: left; font-size: 10px; }
+    .clear-history:hover:not(:disabled) { color: var(--danger); }
+    .sidebar-foot { margin-top: auto; border-top: 1px solid var(--line); padding: 15px 7px 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+    .privacy-dot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--accent); }
+    .workspace { min-width: 0; display: flex; flex-direction: column; }
+    .topbar { height: 66px; padding: 0 28px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+    .model-info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .model-name { font-size: 12px; font-weight: 650; }
+    .model-status { color: var(--muted); font-size: 11px; }
+    .top-actions { display: flex; align-items: center; gap: 12px; }
+    .state-pill { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; color: #c8c9ce; font-size: 10px; }
+    .state-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #e6bc68; }
+    .load-button { min-height: 34px; padding: 0 12px; border: 1px solid #56693a; border-radius: 10px; background: #c7f36b; color: #19200d; font-size: 11px; font-weight: 750; cursor: pointer; }
+    .load-button:disabled { opacity: .5; cursor: not-allowed; }
+    .load-progress { width: 112px; height: 5px; accent-color: var(--accent); }
+    .load-progress[hidden] { display: none; }
+    .icon-button { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: #c6c7cd; cursor: pointer; }
+    .icon-button:hover { background: var(--surface-2); border-color: var(--line); }
+    .icon-button svg { width: 17px; height: 17px; }
+    .mobile-menu { display: none; }
+    .chat { flex: 1; width: min(100%, 880px); margin: 0 auto; padding: 50px 32px 24px; display: flex; flex-direction: column; }
+    .welcome { margin: auto 0; padding: 20px 0 42px; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; }
+    .eyebrow-mark { width: 21px; height: 21px; display: grid; place-items: center; border: 1px solid #57683a; border-radius: 7px; font-size: 12px; }
+    h1 { max-width: 620px; margin: 20px 0 13px; font-size: clamp(35px, 5vw, 56px); line-height: 1.03; letter-spacing: -.055em; font-weight: 640; }
+    h1 span { color: var(--accent); }
+    .intro { max-width: 470px; margin: 0; color: #a7a8b0; font-size: 14px; line-height: 1.7; }
+    .suggestions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; max-width: 620px; margin-top: 31px; }
+    .suggestion { min-height: 62px; padding: 12px 14px; text-align: left; border: 1px solid var(--line); border-radius: 12px; background: #15161a; cursor: pointer; color: #d3d3d7; font-size: 12px; line-height: 1.45; }
+    .suggestion:hover { border-color: #53565f; background: #1a1b20; }
+    .suggestion span { display: block; margin-bottom: 4px; color: var(--muted); font-size: 10px; }
+    .composer-wrap { width: min(100%, 760px); margin: 0 auto; }
+    .composer { padding: 12px; border: 1px solid #3a3b42; border-radius: 16px; background: #191a1f; box-shadow: 0 14px 40px #0003; }
+    .composer textarea { display: block; width: 100%; min-height: 52px; max-height: 170px; padding: 5px 5px 11px; resize: vertical; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 13px; line-height: 1.5; }
+    .composer textarea::placeholder { color: #777984; }
+    .composer-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .composer-hint { color: #797b85; font-size: 10px; }
+    .send-button { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 13px; border: 0; border-radius: 10px; color: var(--accent-ink); background: var(--accent); font-size: 11px; font-weight: 750; cursor: pointer; }
+    .send-button[hidden] { display: none; }
+    .send-button:disabled { background: #393b37; color: #898b84; cursor: not-allowed; }
+    .send-button svg { width: 14px; height: 14px; }
+    .disclaimer { margin: 12px 0 0; text-align: center; color: #73757f; font-size: 10px; line-height: 1.5; }
+    .messages { display: flex; flex-direction: column; gap: 18px; margin: 0 0 24px; }
+    .messages:empty { display: none; }
+    .message { max-width: min(88%, 680px); padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+    .message.user { align-self: flex-end; background: #262a20; border-color: #414a34; }
+    .message.assistant { align-self: flex-start; }
+    .message-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 8px; color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+    .message-body { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.7; }
+    .message-copy { padding: 4px 8px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--muted); cursor: pointer; font-size: 10px; }
+    .message-copy:hover { border-color: var(--line); color: var(--text); }
+    .error-note { margin-top: 8px; color: var(--danger); font-size: 11px; }
+    .overlay { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 18px; background: #0009; }
+    .overlay[hidden] { display: none; }
+    .settings { width: min(100%, 420px); max-height: min(90vh, 780px); overflow: auto; padding: 22px; border: 1px solid #3a3c44; border-radius: 18px; background: #191a1f; box-shadow: 0 24px 80px #0008; }
+    .settings-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
+    .settings h2 { margin: 0; font-size: 17px; }
+    .settings p { margin: 0 0 18px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .setting-row { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); font-size: 12px; }
+    .setting-row span:last-child { color: var(--muted); text-align: right; }
+    .close-settings { margin-top: 16px; width: 100%; min-height: 39px; border: 1px solid #41434b; border-radius: 10px; background: #23252b; cursor: pointer; font-size: 12px; }
+    .settings-fields { display: grid; gap: 12px; max-height: min(42vh, 330px); overflow: auto; padding: 12px 0; border-top: 1px solid var(--line); }
+    .settings-fields label { display: grid; gap: 6px; color: #d0d0d5; font-size: 11px; }
+    .settings-fields input, .settings-fields select, .settings-fields textarea { width: 100%; border: 1px solid #3d3f47; border-radius: 8px; padding: 8px 9px; background: #121317; color: var(--text); font-size: 11px; }
+    .settings-fields input[type="range"] { padding: 0; accent-color: var(--accent); }
+    .settings-fields textarea { min-height: 74px; resize: vertical; }
+    .settings-actions { display: flex; gap: 8px; }
+    .settings-actions button { flex: 1; min-height: 38px; border: 1px solid #41434b; border-radius: 10px; background: #23252b; cursor: pointer; font-size: 11px; }
+    .settings-actions button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 750; }
+    .settings-feedback { min-height: 16px; margin: 8px 0 0 !important; font-size: 10px !important; }
+    .scrim { display: none; }
+    @media (max-width: 760px) {
+      .shell { display: block; }
+      .sidebar { position: fixed; inset: 0 auto 0 0; width: min(290px, 84vw); transform: translateX(-102%); transition: transform .22s ease; box-shadow: 16px 0 45px #0005; }
+      .sidebar.open { transform: translateX(0); }
+    .scrim.show { display: block; position: fixed; inset: 0; z-index: 2; padding: 0; border: 0; background: #0008; }
+      .mobile-menu { display: grid; }
+      .topbar { height: 60px; padding: 0 15px; gap: 10px; }
+      .top-actions { gap: 5px; }
+      .model-info { max-width: 150px; }
+      .model-name, .model-status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .state-pill { padding: 6px 8px; font-size: 9px; }
+      .chat { min-height: calc(100dvh - 60px); padding: 24px 17px max(18px, env(safe-area-inset-bottom)); }
+      .welcome { padding: 34px 0 25px; }
+      .suggestions { gap: 8px; margin-top: 24px; }
+      .suggestion { min-height: 68px; padding: 10px; font-size: 11px; }
+      .composer { padding: 10px; }
+    }
+    @media (max-width: 390px) { .model-info { max-width: 110px; } .model-name { font-size: 10px; } .model-status { font-size: 9px; } .state-pill { display: none; } .load-button { min-height: 34px; padding: 0 8px; font-size: 10px; } .suggestions { grid-template-columns: 1fr; } h1 { font-size: 38px; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <div class="shell" id="app">
+    <aside class="sidebar" id="sidebar" aria-label="Navegação e conversas">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">s.</span><span>SMOL LOCAL</span></div>
+      <button class="new-chat" id="newChat" type="button" aria-label="Iniciar nova conversa"><span aria-hidden="true">＋</span> Nova conversa</button>
+      <section aria-labelledby="historyTitle">
+        <div class="section-label"><span id="historyTitle">Conversas</span><span id="historyCount" aria-hidden="true">0</span></div>
+        <p class="history-empty" id="historyEmpty">Suas conversas salvas aparecerão aqui.</p>
+        <ul class="history-list" id="historyList" aria-label="Conversas salvas"></ul>
+        <button class="clear-history" id="clearHistory" type="button" disabled>Limpar histórico</button>
+      </section>
+      <div class="sidebar-foot"><span class="privacy-dot" aria-hidden="true"></span>Privado por padrão<br>Suas mensagens permanecem neste dispositivo.</div>
+    </aside>
+    <button class="scrim" id="scrim" type="button" aria-label="Fechar navegação"></button>
+    <section class="workspace" aria-label="Chat">
+      <header class="topbar">
+        <div class="top-actions">
+          <button class="icon-button mobile-menu" id="menuButton" type="button" aria-label="Abrir navegação" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <div class="model-info"><span class="model-name">SmolLM2 · 360M Instruct</span><span class="model-status" id="modelStatus">Modelo ainda não carregado</span></div>
+        </div>
+        <div class="top-actions"><span class="state-pill" id="statePill" role="status" aria-live="polite">Aguardando modelo</span>
+          <progress class="load-progress" id="loadProgress" max="100" value="0" hidden aria-label="Progresso de carregamento do modelo"></progress>
+          <button class="load-button" id="loadModelButton" type="button">Carregar modelo</button>
+          <button class="icon-button" id="settingsButton" type="button" aria-label="Abrir informações e configurações" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1a1.7 1.7 0 0 1-2.4 2.4l-.1-.1a1.7 1.7 0 0 0-2.9 1.2v.2a1.7 1.7 0 0 1-3.4 0v-.2a1.7 1.7 0 0 0-2.9-1.2l-.1.1a1.7 1.7 0 0 1-2.4-2.4l.1-.1a1.7 1.7 0 0 0-1.2-2.9H4a1.7 1.7 0 0 1 0-3.4h.2a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a1.7 1.7 0 0 1 2.4-2.4l.1.1a1.7 1.7 0 0 0 2.9-1.2V2a1.7 1.7 0 0 1 3.4 0v.2a1.7 1.7 0 0 0 2.9 1.2l.1-.1a1.7 1.7 0 0 1 2.4 2.4l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.2a1.7 1.7 0 0 1 0 3.4h-.2a1.7 1.7 0 0 0-1.2 2.9Z"/></svg>
+          </button>
+        </div>
+      </header>
+      <main class="chat" id="chatMain">
+        <section class="welcome" id="welcome" aria-labelledby="welcomeTitle">
+          <div class="eyebrow"><span class="eyebrow-mark" aria-hidden="true">✳</span>Seu espaço privado de conversa</div>
+          <h1 id="welcomeTitle">Pequena no tamanho.<br><span>Pronta para ajudar.</span></h1>
+          <p class="intro">Uma IA compacta que roda no seu navegador. Carregue o modelo para começar; os pesos são baixados na primeira utilização.</p>
+          <div class="suggestions" aria-label="Sugestões de conversa">
+            <button class="suggestion" type="button" data-prompt="Explique uma ideia complexa de forma simples."><span>EXPLICAR</span>Explique uma ideia complexa de forma simples</button>
+            <button class="suggestion" type="button" data-prompt="Ajude-me a organizar minhas tarefas de hoje."><span>ORGANIZAR</span>Ajude-me a organizar minhas tarefas de hoje</button>
+            <button class="suggestion" type="button" data-prompt="Revise este texto e sugira melhorias: "><span>ESCREVER</span>Revise um texto e sugira melhorias</button>
+            <button class="suggestion" type="button" data-prompt="Ensine-me algo novo sobre ciência."><span>APRENDER</span>Ensine-me algo novo sobre ciência</button>
+          </div>
+        </section>
+        <section class="messages" id="messages" aria-label="Mensagens da conversa" aria-live="polite" aria-relevant="additions text"></section>
+        <div class="composer-wrap">
+          <form class="composer" id="composer" aria-label="Enviar mensagem">
+            <label for="messageInput" class="sr-only" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0">Sua mensagem</label>
+            <textarea id="messageInput" rows="2" maxlength="4000" placeholder="Escreva uma mensagem…" aria-describedby="composerHint" disabled></textarea>
+            <div class="composer-bottom"><span class="composer-hint" id="composerHint">O campo será ativado quando o modelo estiver pronto.</span>
+              <button class="send-button" id="sendButton" type="submit" disabled aria-label="Enviar mensagem">
+                Enviar <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 12 14-7-5 14-2.5-5.5L5 12Z"/><path d="m11.5 13.5 3.5-4"/></svg>
+              </button>
+              <button class="send-button" id="stopButton" type="button" hidden disabled>Parar</button>
+            </div>
+          </form>
+          <p class="disclaimer">As respostas são geradas localmente e podem conter erros. Confira informações importantes.</p>
+        </div>
+      </main>
+    </section>
+  </div>
+  <div class="overlay" id="settingsOverlay" hidden>
+    <section class="settings" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" aria-describedby="settingsDescription">
+      <div class="settings-head"><h2 id="settingsTitle">Sobre o SMOL LOCAL</h2><button class="icon-button" id="closeSettingsIcon" type="button" aria-label="Fechar configurações">×</button></div>
+      <p id="settingsDescription">A inferência e as mensagens permanecem neste dispositivo. Na primeira utilização, Transformers.js e os pesos oficiais do modelo são baixados da jsDelivr e do Hugging Face. O arquivo do modelo tem cerca de 273 MB em WebGPU ou 388 MB no fallback WASM; cache depende do navegador.</p>
+      <div class="setting-row"><span>Modelo</span><span>SmolLM2 360M Instruct</span></div>
+      <div class="setting-row"><span>Licença do modelo</span><span>Apache-2.0</span></div>
+      <div class="setting-row"><span>Execução</span><span>Navegador · WebGPU ou WASM</span></div>
+      <div class="setting-row"><span>Estado</span><span id="settingsModelState">Aguardando integração do runtime</span></div>
+      <p style="margin:8px 0;color:#9698a2;font-size:11px;line-height:1.6">WebAssembly é necessário; WebGPU acelera quando disponível. Se a abertura por file:// bloquear módulos ou workers, use um servidor estático local. O fallback mantém a inferência no dispositivo.</p>
+      <div class="setting-row"><span>Diagnóstico local</span><span></span></div>
+      <ul id="diagnosticList" style="margin:0 0 8px;padding-left:20px;color:#a7a8b0;font-size:11px;line-height:1.8" aria-label="Capacidades detectadas no navegador"></ul>
+      <div class="settings-fields" aria-label="Parâmetros de geração">
+        <label for="temperatureInput">Temperatura <output id="temperatureValue">0.7</output><input id="temperatureInput" type="range" min="0.1" max="1.5" step="0.1" value="0.7"></label>
+        <label for="topPInput">Top-p <output id="topPValue">0.90</output><input id="topPInput" type="range" min="0.1" max="1" step="0.05" value="0.9"></label>
+        <label for="maxTokensInput">Máximo de tokens<select id="maxTokensInput"><option value="64">64</option><option value="128">128</option><option value="256" selected>256</option><option value="512">512</option></select></label>
+        <label for="systemPromptInput">Instrução do sistema<textarea id="systemPromptInput" maxlength="1000" rows="3"></textarea></label>
+      </div>
+      <div class="settings-actions"><button class="primary" id="saveSettings" type="button">Salvar opções</button><button id="resetSettings" type="button">Padrões</button></div>
+      <p class="settings-feedback" id="settingsFeedback" role="status" aria-live="polite"></p>
+      <button class="close-settings" id="closeSettings" type="button">Entendi</button>
+    </section>
+  </div>
+  <script type="module">
+    const State = (() => {
+      const values = Object.freeze({
+        IDLE: 'IDLE', RUNTIME_LOADING: 'RUNTIME_LOADING',
+        CHECKING_CAPABILITIES: 'CHECKING_CAPABILITIES', MODEL_DOWNLOADING: 'MODEL_DOWNLOADING',
+        MODEL_LOADING: 'MODEL_LOADING', MODEL_READY: 'MODEL_READY', GENERATING: 'GENERATING',
+        STOPPING: 'STOPPING', ERROR: 'ERROR'
+      });
+      const transitions = {
+        IDLE: ['RUNTIME_LOADING', 'CHECKING_CAPABILITIES', 'ERROR'],
+        RUNTIME_LOADING: ['CHECKING_CAPABILITIES', 'ERROR', 'IDLE'],
+        CHECKING_CAPABILITIES: ['MODEL_DOWNLOADING', 'MODEL_LOADING', 'ERROR', 'IDLE'],
+        MODEL_DOWNLOADING: ['MODEL_LOADING', 'ERROR', 'IDLE'],
+        MODEL_LOADING: ['MODEL_READY', 'ERROR', 'IDLE'],
+        MODEL_READY: ['GENERATING', 'MODEL_DOWNLOADING', 'ERROR', 'IDLE'],
+        GENERATING: ['STOPPING', 'MODEL_READY', 'ERROR'],
+        STOPPING: ['MODEL_READY', 'ERROR'],
+        ERROR: ['IDLE', 'RUNTIME_LOADING', 'CHECKING_CAPABILITIES', 'MODEL_READY']
+      };
+      let current = values.IDLE;
+      const listeners = new Set();
+      return Object.freeze({
+        values,
+        get current() { return current; },
+        can(next) { return transitions[current]?.includes(next) ?? false; },
+        transition(next, detail = '') {
+          if (!Object.values(values).includes(next)) throw new TypeError(`Estado desconhecido: ${next}`);
+          if (!this.can(next)) throw new Error(`Transição de estado inválida: ${current} → ${next}`);
+          const previous = current;
+          current = next;
+          for (const listener of listeners) listener({ previous, current, detail });
+          return current;
+        },
+        subscribe(listener) {
+          if (typeof listener !== 'function') throw new TypeError('O observador de estado deve ser uma função.');
+          listeners.add(listener);
+          return () => listeners.delete(listener);
+        }
+      });
+    })();
+
+    const Capabilities = Object.freeze({
+      detect(environment = globalThis) {
+        const nav = environment.navigator ?? {};
+        const fileProtocol = environment.location?.protocol === 'file:';
+        const result = {
+          webgpu: Boolean(nav.gpu),
+          wasm: typeof environment.WebAssembly?.validate === 'function',
+          worker: typeof environment.Worker === 'function',
+          indexedDB: Boolean(environment.indexedDB),
+          cacheAPI: Boolean(environment.caches?.open),
+          fileProtocol
+        };
+        result.backends = result.webgpu ? ['webgpu', 'wasm'] : (result.wasm ? ['wasm'] : []);
+        result.messages = [];
+        if (!result.webgpu && result.wasm) result.messages.push('WebGPU indisponível; o modo WASM poderá ser usado.');
+        if (!result.wasm) result.messages.push('WebAssembly indisponível; este navegador não pode executar o modelo.');
+        if (!result.worker) result.messages.push('Web Worker indisponível; a interface pode ficar menos responsiva.');
+        if (!result.indexedDB) result.messages.push('IndexedDB indisponível; conversas não poderão ser persistidas.');
+        if (!result.cacheAPI) result.messages.push('Cache API indisponível; o runtime pode baixar arquivos novamente.');
+        if (fileProtocol) result.messages.push('Arquivo aberto por file://; módulos ou workers podem ter limitações neste navegador.');
+        return Object.freeze({ ...result, backends: Object.freeze(result.backends), messages: Object.freeze(result.messages) });
+      }
+    });
+
+    const sidebar = document.querySelector('#sidebar');
+    const menuButton = document.querySelector('#menuButton');
+    const scrim = document.querySelector('#scrim');
+    const settingsOverlay = document.querySelector('#settingsOverlay');
+    const settingsButton = document.querySelector('#settingsButton');
+    const closeSettings = document.querySelector('#closeSettings');
+    const closeSettingsIcon = document.querySelector('#closeSettingsIcon');
+    const messageInput = document.querySelector('#messageInput');
+    const composer = document.querySelector('#composer');
+    const messagesRegion = document.querySelector('#messages');
+    const stopButton = document.querySelector('#stopButton');
+    const diagnosticList = document.querySelector('#diagnosticList');
+    const historyList = document.querySelector('#historyList');
+    const historyEmpty = document.querySelector('#historyEmpty');
+    const clearHistoryButton = document.querySelector('#clearHistory');
+    const loadModelButton = document.querySelector('#loadModelButton');
+    const loadProgress = document.querySelector('#loadProgress');
+    const sendButton = document.querySelector('#sendButton');
+    const statePill = document.querySelector('#statePill');
+    const stateLabels = {
+      IDLE: ['Aguardando modelo', 'Modelo ainda não carregado'],
+      RUNTIME_LOADING: ['Preparando runtime', 'Carregando biblioteca de inferência'],
+      CHECKING_CAPABILITIES: ['Verificando dispositivo', 'Verificando recursos do navegador'],
+      MODEL_DOWNLOADING: ['Baixando modelo', 'Baixando pesos do modelo'],
+      MODEL_LOADING: ['Carregando modelo', 'Preparando SmolLM2 no dispositivo'],
+      MODEL_READY: ['Modelo pronto', 'Pronto para conversar localmente'],
+      GENERATING: ['Gerando resposta', 'O modelo está respondendo'],
+      STOPPING: ['Interrompendo', 'Finalizando geração atual'],
+      ERROR: ['Erro', 'Ocorreu um erro. Consulte os detalhes.']
+    };
+    let activeRequest = false;
+
+    const capabilities = Capabilities.detect(window);
+    document.querySelector('#settingsModelState').textContent = capabilities.messages.length
+      ? capabilities.messages.join(' ')
+      : 'Recursos básicos disponíveis; backend será confirmado na inicialização.';
+    for (const [name, available] of Object.entries({
+      WebGPU: capabilities.webgpu, WebAssembly: capabilities.wasm, Worker: capabilities.worker,
+      IndexedDB: capabilities.indexedDB, 'Cache API': capabilities.cacheAPI
+    })) {
+      const item = document.createElement('li');
+      item.textContent = `${name}: ${available ? 'disponível' : 'indisponível'}`;
+      diagnosticList.append(item);
+    }
+    window.SmolLocalCapabilities = Capabilities;
+
+    State.subscribe(({ current }) => {
+      const [label, description] = stateLabels[current];
+      statePill.textContent = label;
+      document.querySelector('#modelStatus').textContent = description;
+      document.querySelector('#settingsModelState').textContent = description;
+      const ready = current === State.values.MODEL_READY;
+      messageInput.disabled = !ready || activeRequest;
+      sendButton.hidden = current === State.values.GENERATING || current === State.values.STOPPING;
+      stopButton.hidden = ![State.values.GENERATING, State.values.STOPPING].includes(current);
+      sendButton.disabled = !ready || activeRequest || !messageInput.value.trim();
+      document.querySelector('#newChat').disabled = activeRequest;
+      clearHistoryButton.disabled = activeRequest || !historyList.childElementCount;
+      loadModelButton.disabled = ![State.values.IDLE, State.values.ERROR].includes(current) || Boolean(modelPipeline);
+      composer.setAttribute('aria-busy', String(activeRequest));
+    });
+
+    function setMenu(open) {
+      sidebar.classList.toggle('open', open);
+      scrim.classList.toggle('show', open);
+      menuButton.setAttribute('aria-expanded', String(open));
+    }
+    function closeDialog() {
+      settingsOverlay.hidden = true;
+      settingsButton.focus();
+    }
+    menuButton.addEventListener('click', () => setMenu(!sidebar.classList.contains('open')));
+    scrim.addEventListener('click', () => setMenu(false));
+    document.querySelector('#newChat').disabled = false;
+    document.querySelector('#newChat').addEventListener('click', () => {
+      if (activeRequest) return;
+      conversation.length = 0;
+      activeConversationId = null;
+      activeConversationCreatedAt = null;
+      activeConversationTitle = null;
+      messagesRegion.replaceChildren();
+      messageInput.value = '';
+      document.querySelector('#welcome').hidden = false;
+      setMenu(false);
+      void refreshHistory();
+      if (!messageInput.disabled) messageInput.focus();
+    });
+    settingsButton.addEventListener('click', () => {
+      settingsOverlay.hidden = false;
+      closeSettings.focus();
+    });
+    closeSettings.addEventListener('click', closeDialog);
+    closeSettingsIcon.addEventListener('click', closeDialog);
+    settingsOverlay.addEventListener('click', event => { if (event.target === settingsOverlay) closeDialog(); });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        if (!settingsOverlay.hidden) closeDialog();
+        else setMenu(false);
+      } else if (event.key === 'Tab' && !settingsOverlay.hidden) {
+        const controls = [...settingsOverlay.querySelectorAll('button, input, select, textarea')].filter(item => !item.disabled);
+        const first = controls[0], last = controls.at(-1);
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+    });
+    document.querySelectorAll('[data-prompt]').forEach(button => {
+      button.addEventListener('click', () => {
+        messageInput.value = button.dataset.prompt;
+        messageInput.focus();
+      });
+    });
+    messageInput.addEventListener('input', () => {
+      sendButton.disabled = State.current !== State.values.MODEL_READY || activeRequest || !messageInput.value.trim();
+    });
+    window.SmolLocalState = State;
+    const CONFIG = Object.freeze({
+      product: 'SMOL LOCAL', modelId: 'HuggingFaceTB/SmolLM2-360M-Instruct',
+      transformersVersion: '3.8.1',
+      runtimeUrl: 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1'
+    });
+    let runtimeModule = null;
+    let runtimePromise = null;
+    const SettingsManager = (() => {
+      const key = 'smol-local-preferences';
+      const defaults = Object.freeze({ temperature: 0.7, topP: 0.9, maxNewTokens: 256, systemPrompt: 'Você é um assistente útil, claro e honesto. Responda em português quando apropriado.' });
+      function validate(value) {
+        if (!Number.isFinite(value.temperature) || value.temperature < 0.1 || value.temperature > 1.5) throw new RangeError('Temperatura deve ficar entre 0,1 e 1,5.');
+        if (!Number.isFinite(value.topP) || value.topP < 0.1 || value.topP > 1) throw new RangeError('Top-p deve ficar entre 0,1 e 1.');
+        if (![64, 128, 256, 512].includes(Number(value.maxNewTokens))) throw new RangeError('Máximo de tokens inválido.');
+        if (typeof value.systemPrompt !== 'string' || value.systemPrompt.length > 1000) throw new RangeError('A instrução do sistema pode ter até 1000 caracteres.');
+        return Object.freeze({ temperature: Number(value.temperature), topP: Number(value.topP), maxNewTokens: Number(value.maxNewTokens), systemPrompt: value.systemPrompt });
+      }
+      function load() {
+        try {
+          const stored = localStorage.getItem(key);
+          return stored ? validate({ ...defaults, ...JSON.parse(stored) }) : defaults;
+        } catch { return defaults; }
+      }
+      function save(value) {
+        const checked = validate(value);
+        try { localStorage.setItem(key, JSON.stringify(checked)); return { value: checked, persisted: true }; }
+        catch { return { value: checked, persisted: false }; }
+      }
+      return Object.freeze({ defaults, validate, load, save });
+    })();
+    let generationSettings = SettingsManager.load();
+    window.SmolLocalSettings = SettingsManager;
+    const temperatureInput = document.querySelector('#temperatureInput');
+    const topPInput = document.querySelector('#topPInput');
+    const maxTokensInput = document.querySelector('#maxTokensInput');
+    const systemPromptInput = document.querySelector('#systemPromptInput');
+    const settingsFeedback = document.querySelector('#settingsFeedback');
+    function fillSettings(value) {
+      temperatureInput.value = String(value.temperature);
+      topPInput.value = String(value.topP);
+      maxTokensInput.value = String(value.maxNewTokens);
+      systemPromptInput.value = value.systemPrompt;
+      document.querySelector('#temperatureValue').value = value.temperature.toFixed(1);
+      document.querySelector('#topPValue').value = value.topP.toFixed(2);
+    }
+    fillSettings(generationSettings);
+    temperatureInput.addEventListener('input', () => { document.querySelector('#temperatureValue').value = Number(temperatureInput.value).toFixed(1); });
+    topPInput.addEventListener('input', () => { document.querySelector('#topPValue').value = Number(topPInput.value).toFixed(2); });
+    document.querySelector('#saveSettings').addEventListener('click', () => {
+      try {
+        const result = SettingsManager.save({ temperature: Number(temperatureInput.value), topP: Number(topPInput.value), maxNewTokens: Number(maxTokensInput.value), systemPrompt: systemPromptInput.value });
+        generationSettings = result.value;
+        settingsFeedback.textContent = result.persisted ? 'Preferências salvas neste dispositivo.' : 'Preferências aplicadas nesta sessão; o armazenamento local está bloqueado.';
+      } catch (error) { settingsFeedback.textContent = error.message; }
+    });
+    document.querySelector('#resetSettings').addEventListener('click', () => {
+      fillSettings(SettingsManager.defaults);
+      try {
+        const result = SettingsManager.save(SettingsManager.defaults);
+        generationSettings = result.value;
+        settingsFeedback.textContent = result.persisted ? 'Valores padrão restaurados.' : 'Valores padrão aplicados apenas nesta sessão.';
+      } catch (error) { settingsFeedback.textContent = error.message; }
+    });
+    const Runtime = Object.freeze({
+      async load() {
+        if (runtimeModule) return runtimeModule;
+        if (!runtimePromise) runtimePromise = import(CONFIG.runtimeUrl).then(module => {
+          const version = module.env?.env?.version ?? module.env?.version;
+          if (version && version !== CONFIG.transformersVersion) {
+            throw new Error(`Versão do runtime inesperada: ${version}`);
+          }
+          if (module.env?.env) {
+            module.env.env.useBrowserCache = Boolean(globalThis.caches?.open);
+            module.env.env.useFS = false;
+            module.env.env.useFSCache = false;
+          }
+          runtimeModule = Object.freeze({ ...module, version: version ?? CONFIG.transformersVersion });
+          return runtimeModule;
+        }).catch(error => {
+          runtimePromise = null;
+          throw new Error(`Não foi possível carregar Transformers.js ${CONFIG.transformersVersion}: ${error.message}`, { cause: error });
+        });
+        return runtimePromise;
+      }
+    });
+    window.SmolLocalConfig = CONFIG;
+    window.SmolLocalRuntime = Runtime;
+    const WorkerManager = (() => {
+      let worker = null;
+      let workerBlobUrl = null;
+      let workerReady = false;
+      let workerCanStop = false;
+      let requestCounter = 0;
+      let pendingGeneration = null;
+      let pendingLoadReject = null;
+      const source = `
+        let runtime = null, generator = null, stopper = null, backend = '';
+        const send = message => self.postMessage(message);
+        async function loadRuntime(data) {
+          try {
+            runtime = await import(data.runtimeUrl);
+            const env = runtime.env?.env;
+            if (env) { env.useBrowserCache = Boolean(self.caches?.open); env.useFS = false; env.useFSCache = false; }
+            const version = runtime.env?.env?.version ?? runtime.env?.version ?? data.version;
+            if (version !== data.version) throw new Error('Versão do runtime inesperada: ' + version);
+            send({ type: 'RUNTIME_READY', version });
+          } catch (error) { send({ type: 'RUNTIME_ERROR', error: error.message }); }
+        }
+        async function createGenerator(data, options) {
+          return runtime.pipeline('text-generation', data.modelId, {
+            ...options,
+            progress_callback: progress => send({ type: 'MODEL_PROGRESS', progress })
+          });
+        }
+        async function loadModel(data) {
+          try {
+            if (self.navigator?.gpu) {
+              try { generator = await createGenerator(data, { device: 'webgpu', dtype: 'q4f16' }); backend = 'WebGPU · q4f16'; }
+              catch (error) { send({ type: 'BACKEND_FALLBACK', reason: error.message }); generator = await createGenerator(data, { dtype: 'q4' }); backend = 'WASM · q4'; }
+            } else { generator = await createGenerator(data, { dtype: 'q4' }); backend = 'WASM · q4'; }
+            send({ type: 'MODEL_READY', backend, contextLimit: generator.model?.config?.max_position_embeddings ?? 8192,
+              canStop: typeof runtime.InterruptableStoppingCriteria === 'function' && typeof runtime.StoppingCriteriaList === 'function' });
+          } catch (error) { send({ type: 'MODEL_ERROR', error: error.message }); }
+        }
+        function normalize(output) {
+          const value = Array.isArray(output) ? output[0]?.generated_text : output?.generated_text;
+          if (typeof value === 'string') return value;
+          return Array.isArray(value) ? String(value.at(-1)?.content ?? '') : '';
+        }
+        async function generate(data) {
+          const { requestId, history, settings } = data;
+          try {
+            const messages = [{ role: 'system', content: settings.systemPrompt }, ...history];
+            const maxLength = generator.model?.config?.max_position_embeddings ?? 8192;
+            const budget = Math.max(1, maxLength - settings.maxNewTokens);
+            const count = list => generator.tokenizer.apply_chat_template(list, { tokenize: true, add_generation_prompt: true }).length;
+            while (messages.length > 2 && count(messages) > budget) messages.splice(1, 2);
+            if (count(messages) > budget) throw new Error('A mensagem atual excede o limite de contexto de 8192 tokens deste modelo.');
+            const canStop = typeof runtime.InterruptableStoppingCriteria === 'function' && typeof runtime.StoppingCriteriaList === 'function';
+            stopper = canStop ? new runtime.InterruptableStoppingCriteria() : null;
+            const streamer = typeof runtime.TextStreamer === 'function' ? new runtime.TextStreamer(generator.tokenizer, {
+              skip_prompt: true,
+              callback_function: text => send({ type: 'TOKEN', requestId, text })
+            }) : undefined;
+            const result = await generator(messages, {
+              max_new_tokens: settings.maxNewTokens, do_sample: true,
+              temperature: settings.temperature, top_p: settings.topP, repetition_penalty: 1.1,
+              ...(streamer ? { streamer } : {}),
+              ...(stopper ? { stopping_criteria: new runtime.StoppingCriteriaList([stopper]) } : {})
+            });
+            send({ type: 'GENERATION_COMPLETE', requestId, text: normalize(result) });
+          } catch (error) { send({ type: 'GENERATION_ERROR', requestId, error: error.message }); }
+          finally { stopper = null; }
+        }
+        self.onmessage = event => {
+          const data = event.data;
+          if (data.type === 'INIT') void loadRuntime(data);
+          else if (data.type === 'LOAD_MODEL') void loadModel(data);
+          else if (data.type === 'GENERATE' && generator) void generate(data);
+          else if (data.type === 'STOP') stopper?.interrupt();
+          else if (data.type === 'DISPOSE') { generator = null; close(); }
+        };
+      `;
+      function clearWorker() {
+        if (worker) { worker.terminate(); worker = null; }
+        if (workerBlobUrl) { URL.revokeObjectURL(workerBlobUrl); workerBlobUrl = null; }
+        workerReady = false;
+        workerCanStop = false;
+        const error = new Error('O Worker foi encerrado.');
+        if (pendingGeneration) { pendingGeneration.reject(error); pendingGeneration = null; }
+        if (pendingLoadReject) { pendingLoadReject(error); pendingLoadReject = null; }
+      }
+      function load(onProgress) {
+        if (typeof Worker !== 'function' || typeof Blob !== 'function') return Promise.reject(new Error('Worker indisponível neste contexto.'));
+        return new Promise((resolve, reject) => {
+          pendingLoadReject = reject;
+          try {
+            workerBlobUrl = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+            worker = new Worker(workerBlobUrl, { type: 'module' });
+            worker.onmessage = event => {
+              const data = event.data;
+              if (data.type === 'RUNTIME_READY') {
+                if (workerBlobUrl) { URL.revokeObjectURL(workerBlobUrl); workerBlobUrl = null; }
+                onProgress({ status: 'runtime-ready', version: data.version });
+                worker.postMessage({ type: 'LOAD_MODEL', modelId: CONFIG.modelId });
+              } else if (data.type === 'RUNTIME_ERROR') { pendingLoadReject = null; reject(new Error(`Worker runtime import: ${data.error}`)); }
+              else if (data.type === 'MODEL_PROGRESS') onProgress(data.progress ?? {});
+              else if (data.type === 'BACKEND_FALLBACK') onProgress({ file: `Fallback WASM · q4 (${data.reason})`, progress: 0 });
+              else if (data.type === 'MODEL_READY') { workerReady = true; workerCanStop = data.canStop; pendingLoadReject = null; resolve(data); }
+              else if (data.type === 'MODEL_ERROR') { pendingLoadReject = null; reject(new Error(`Modelo no Worker: ${data.error}`)); }
+              else if (data.type === 'TOKEN' && pendingGeneration?.requestId === data.requestId) pendingGeneration.onToken(data.text);
+              else if (data.type === 'GENERATION_COMPLETE' && pendingGeneration?.requestId === data.requestId) {
+                const pending = pendingGeneration; pendingGeneration = null; pending.resolve(data.text);
+              } else if (data.type === 'GENERATION_ERROR' && pendingGeneration?.requestId === data.requestId) {
+                const pending = pendingGeneration; pendingGeneration = null; pending.reject(new Error(data.error));
+              }
+            };
+            worker.onerror = event => {
+              const error = new Error(`Worker execution: ${event.message || 'erro desconhecido'}`);
+              if (pendingLoadReject) { const rejectLoad = pendingLoadReject; pendingLoadReject = null; rejectLoad(error); }
+              clearWorker(error);
+            };
+            worker.postMessage({ type: 'INIT', runtimeUrl: CONFIG.runtimeUrl, version: CONFIG.transformersVersion });
+          } catch (error) { reject(new Error(`Worker indisponível: ${error.message}`)); }
+        }).catch(error => { clearWorker(error); throw error; });
+      }
+      function generate(history, settings, onToken) {
+        if (!worker || !workerReady || pendingGeneration) return Promise.reject(new Error('Worker não está pronto ou já existe uma geração ativa.'));
+        return new Promise((resolve, reject) => {
+          const requestId = ++requestCounter;
+          pendingGeneration = { requestId, resolve, reject, onToken };
+          worker.postMessage({ type: 'GENERATE', requestId, history, settings });
+        });
+      }
+      return Object.freeze({
+        load, generate, stop() { worker?.postMessage({ type: 'STOP' }); },
+        get ready() { return workerReady; },
+        get interruptible() { return workerCanStop; },
+        get available() { return Boolean(worker); },
+        dispose: clearWorker
+      });
+    })();
+    window.SmolLocalWorkerManager = WorkerManager;
+    let modelPipeline = null;
+    let modelBackend = null;
+    const updateLoadProgress = progress => {
+      const percent = Number.isFinite(progress?.progress) ? Math.max(0, Math.min(100, progress.progress)) : null;
+      if (percent !== null) { loadProgress.value = percent; loadProgress.removeAttribute('aria-valuetext'); }
+      loadProgress.setAttribute('aria-valuetext', percent === null ? 'Baixando arquivos do modelo' : `${Math.round(percent)}%`);
+      document.querySelector('#modelStatus').textContent = progress?.file
+        ? `${progress.file}${percent === null ? '' : ` · ${Math.round(percent)}%`}`
+        : 'Baixando e preparando modelo no dispositivo';
+    };
+    loadModelButton.addEventListener('click', async () => {
+      if (activeRequest || modelPipeline || WorkerManager.ready || [State.values.RUNTIME_LOADING, State.values.MODEL_DOWNLOADING, State.values.MODEL_LOADING].includes(State.current)) return;
+      loadModelButton.disabled = true;
+      loadProgress.hidden = false;
+      loadProgress.value = 0;
+      try {
+        if (!capabilities.wasm) throw new Error('Este navegador não disponibiliza WebAssembly, necessário para executar o modelo.');
+        State.transition(State.values.RUNTIME_LOADING);
+        let runtimeVersion = CONFIG.transformersVersion;
+        let workerLoaded = false;
+        if (capabilities.worker) {
+          try {
+            const loaded = await WorkerManager.load(progress => {
+              if (progress.status === 'runtime-ready') {
+                runtimeVersion = progress.version;
+                State.transition(State.values.CHECKING_CAPABILITIES);
+                State.transition(State.values.MODEL_DOWNLOADING);
+              } else updateLoadProgress(progress);
+            });
+            runtimeVersion = loaded.version ?? runtimeVersion;
+            modelBackend = `${loaded.backend} · Worker`;
+            workerLoaded = true;
+          } catch (workerError) {
+            if (workerError.message.startsWith('Modelo no Worker:')) throw workerError;
+            WorkerManager.dispose();
+            if (State.current !== State.values.ERROR) State.transition(State.values.ERROR, workerError.message);
+            State.transition(State.values.IDLE);
+            State.transition(State.values.RUNTIME_LOADING);
+            document.querySelector('#modelStatus').textContent = 'Worker indisponível; usando o contexto principal.';
+          }
+        }
+        if (!workerLoaded) {
+          if (!runtimeModule) await Runtime.load();
+          State.transition(State.values.CHECKING_CAPABILITIES);
+        const progress_callback = detail => {
+          if (detail?.status === 'progress' || detail?.status === 'download' || detail?.status === 'initiate') {
+            if (State.current === State.values.CHECKING_CAPABILITIES) State.transition(State.values.MODEL_DOWNLOADING);
+            updateLoadProgress(detail);
+          } else if (detail?.status === 'done') {
+            updateLoadProgress({ ...detail, progress: 100 });
+          } else if (detail?.status === 'ready') {
+            if (State.current === State.values.MODEL_DOWNLOADING) State.transition(State.values.MODEL_LOADING);
+          }
+        };
+        const createPipeline = options => runtimeModule.pipeline('text-generation', CONFIG.modelId, { ...options, progress_callback });
+        if (capabilities.webgpu) {
+          try {
+            State.transition(State.values.MODEL_DOWNLOADING);
+            modelPipeline = await createPipeline({ device: 'webgpu', dtype: 'q4f16' });
+            modelBackend = 'WebGPU · q4f16';
+          } catch (gpuError) {
+            if (State.current !== State.values.ERROR) State.transition(State.values.ERROR, gpuError.message);
+            State.transition(State.values.IDLE);
+            State.transition(State.values.CHECKING_CAPABILITIES);
+            State.transition(State.values.MODEL_DOWNLOADING);
+            updateLoadProgress({ file: 'Fallback WASM · q4', progress: 0 });
+            modelPipeline = await createPipeline({ dtype: 'q4' });
+            modelBackend = 'WASM · q4';
+          }
+        } else {
+          State.transition(State.values.MODEL_DOWNLOADING);
+          modelPipeline = await createPipeline({ dtype: 'q4' });
+          modelBackend = 'WASM · q4';
+        }
+        }
+        if (State.current === State.values.MODEL_DOWNLOADING) State.transition(State.values.MODEL_LOADING);
+        State.transition(State.values.MODEL_READY);
+        loadProgress.value = 100;
+        loadProgress.hidden = true;
+        document.querySelector('#modelStatus').textContent = `${modelBackend} · Transformers.js ${runtimeVersion}`;
+        const canStop = WorkerManager.ready ? WorkerManager.interruptible : typeof runtimeModule?.InterruptableStoppingCriteria === 'function' && typeof runtimeModule?.StoppingCriteriaList === 'function';
+        const stopNotice = canStop ? '' : ' · Interrupção não suportada pelo runtime atual';
+        document.querySelector('#settingsModelState').textContent = `${modelBackend} · Transformers.js ${runtimeVersion}${stopNotice}`;
+        stopButton.disabled = !canStop;
+        stopButton.title = canStop ? 'Interromper geração preservando o texto parcial' : 'Interrupção indisponível neste runtime';
+        loadModelButton.textContent = 'Modelo carregado';
+      } catch (error) {
+        modelPipeline = null;
+        if (State.current !== State.values.ERROR) State.transition(State.values.ERROR);
+        const message = /memory|allocation|out of memory|device lost|gpu/i.test(error.message)
+          ? `Memória insuficiente para carregar o modelo. Feche abas ou aplicativos e tente novamente. (${error.message})`
+          : `Falha ao carregar o modelo: ${error.message}`;
+        document.querySelector('#modelStatus').textContent = message;
+        document.querySelector('#settingsModelState').textContent = message;
+        loadProgress.hidden = true;
+        loadModelButton.textContent = 'Tentar novamente';
+        loadModelButton.disabled = false;
+      }
+    });
+
+    const ChatEngine = Object.freeze({
+      fitContext(history, systemPrompt, reserveTokens) {
+        const tokenizer = modelPipeline?.tokenizer;
+        if (!tokenizer?.apply_chat_template) throw new Error('O tokenizer deste modelo não oferece o template de conversa esperado.');
+        const limit = modelPipeline.model?.config?.max_position_embeddings ?? 8192;
+        const budget = Math.max(1, limit - reserveTokens);
+        const messages = [{ role: 'system', content: systemPrompt }, ...history];
+        const countTokens = items => tokenizer.apply_chat_template(items, { tokenize: true, add_generation_prompt: true }).length;
+        while (messages.length > 2 && countTokens(messages) > budget) messages.splice(1, 2);
+        if (countTokens(messages) > budget) throw new Error('A mensagem atual excede o limite de contexto de 8192 tokens deste modelo.');
+        return messages;
+      },
+      normalize(output) {
+        const result = Array.isArray(output) ? output[0]?.generated_text : output?.generated_text;
+        if (typeof result === 'string') return result;
+        if (Array.isArray(result)) return String(result.at(-1)?.content ?? '');
+        return '';
+      }
+    });
+    window.SmolLocalChatEngine = ChatEngine;
+
+    const Storage = (() => {
+      let databasePromise = null;
+      function openDatabase() {
+        if (!window.indexedDB) return Promise.reject(new Error('IndexedDB não está disponível.'));
+        if (databasePromise) return databasePromise;
+        databasePromise = new Promise((resolve, reject) => {
+          const request = indexedDB.open('smol-local', 1);
+          request.onupgradeneeded = () => {
+            const db = request.result;
+            if (!db.objectStoreNames.contains('conversations')) db.createObjectStore('conversations', { keyPath: 'id' });
+          };
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error ?? new Error('Não foi possível abrir o IndexedDB.'));
+          request.onblocked = () => reject(new Error('A atualização do histórico está bloqueada por outra aba.'));
+        }).catch(error => { databasePromise = null; throw error; });
+        return databasePromise;
+      }
+      async function requestResult(mode, operation) {
+        const db = await openDatabase();
+        return new Promise((resolve, reject) => {
+          const transaction = db.transaction('conversations', mode);
+          const request = operation(transaction.objectStore('conversations'));
+          let result;
+          request.onsuccess = () => { result = request.result; };
+          request.onerror = () => reject(request.error ?? new Error('Falha no armazenamento local.'));
+          transaction.oncomplete = () => resolve(result);
+          transaction.onabort = () => reject(transaction.error ?? new Error('A operação no IndexedDB foi cancelada.'));
+        });
+      }
+      return Object.freeze({
+        save: value => requestResult('readwrite', store => store.put(value)),
+        list: () => requestResult('readonly', store => store.getAll()),
+        get: id => requestResult('readonly', store => store.get(id)),
+        delete: id => requestResult('readwrite', store => store.delete(id)),
+        clear: () => requestResult('readwrite', store => store.clear())
+      });
+    })();
+    window.SmolLocalStorage = Storage;
+
+    function addMessage(role, text = '') {
+      const article = document.createElement('article');
+      article.className = `message ${role}`;
+      const head = document.createElement('div');
+      head.className = 'message-head';
+      const label = document.createElement('span');
+      label.textContent = role === 'user' ? 'Você' : 'SmolLM2';
+      head.append(label);
+      if (role === 'assistant') {
+        const copy = document.createElement('button');
+        copy.className = 'message-copy';
+        copy.type = 'button';
+        copy.textContent = 'Copiar';
+        copy.addEventListener('click', async () => {
+          try { await navigator.clipboard.writeText(body.textContent); copy.textContent = 'Copiado'; }
+          catch { copy.textContent = 'Cópia indisponível'; }
+        });
+        head.append(copy);
+      }
+      const body = document.createElement('div');
+      body.className = 'message-body';
+      body.textContent = text;
+      article.append(head, body);
+      messagesRegion.append(article);
+      article.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      return { article, body };
+    }
+
+    const conversation = [];
+    let activeConversationId = null;
+    let activeConversationCreatedAt = null;
+    let activeConversationTitle = null;
+    function conversationTitle(messages) {
+      return (messages.find(item => item.role === 'user')?.content ?? 'Nova conversa').slice(0, 48);
+    }
+    async function persistConversation() {
+      if (!conversation.length) return;
+      const now = Date.now();
+      activeConversationId ||= globalThis.crypto?.randomUUID?.() ?? `smol-${now}-${Math.random().toString(36).slice(2)}`;
+      activeConversationCreatedAt ||= now;
+      activeConversationTitle ||= conversationTitle(conversation);
+      try {
+        await Storage.save({
+          id: activeConversationId,
+          title: activeConversationTitle,
+          createdAt: activeConversationCreatedAt,
+          updatedAt: now,
+          messages: conversation.map(item => ({ role: item.role, content: item.content }))
+        });
+        await refreshHistory();
+      } catch (error) {
+        clearHistoryButton.title = `Histórico disponível apenas nesta sessão: ${error.message}`;
+      }
+    }
+    async function refreshHistory() {
+      try {
+        const items = (await Storage.list()).sort((a, b) => b.updatedAt - a.updatedAt);
+        historyList.replaceChildren();
+        document.querySelector('#historyCount').textContent = String(items.length);
+        historyEmpty.hidden = items.length > 0;
+        clearHistoryButton.disabled = items.length === 0 || activeRequest;
+        for (const item of items) {
+          const row = document.createElement('li');
+          row.className = 'history-item';
+          const button = document.createElement('button');
+          button.className = 'history-open';
+          button.type = 'button';
+          button.textContent = item.title || 'Conversa';
+          if (item.id === activeConversationId) button.setAttribute('aria-current', 'true');
+          button.disabled = activeRequest;
+          button.addEventListener('click', () => restoreConversation(item.id));
+          const renameButton = document.createElement('button');
+          renameButton.className = 'history-action';
+          renameButton.type = 'button';
+          renameButton.textContent = '…';
+          renameButton.setAttribute('aria-label', `Renomear conversa ${item.title || ''}`);
+          renameButton.disabled = activeRequest;
+          renameButton.addEventListener('click', async () => {
+            const title = window.prompt('Novo nome da conversa (até 48 caracteres):', item.title || 'Conversa');
+            if (title === null) return;
+            const cleanTitle = title.trim().slice(0, 48);
+            if (!cleanTitle) return;
+            try {
+              await Storage.save({ ...item, title: cleanTitle, updatedAt: Date.now() });
+              if (item.id === activeConversationId) activeConversationTitle = cleanTitle;
+              await refreshHistory();
+            } catch (error) { historyEmpty.textContent = `Não foi possível renomear a conversa: ${error.message}`; historyEmpty.hidden = false; }
+          });
+          const deleteButton = document.createElement('button');
+          deleteButton.className = 'history-action history-delete';
+          deleteButton.type = 'button';
+          deleteButton.textContent = '×';
+          deleteButton.setAttribute('aria-label', `Excluir conversa ${item.title || ''}`);
+          deleteButton.disabled = activeRequest;
+          deleteButton.addEventListener('click', async () => {
+            if (!window.confirm(`Excluir a conversa “${item.title || 'Conversa'}”?`)) return;
+            try {
+              await Storage.delete(item.id);
+              if (item.id === activeConversationId) {
+                activeConversationId = null; activeConversationCreatedAt = null; activeConversationTitle = null;
+                conversation.length = 0; messagesRegion.replaceChildren(); document.querySelector('#welcome').hidden = false;
+              }
+              await refreshHistory();
+            } catch (error) { historyEmpty.textContent = `Não foi possível excluir a conversa: ${error.message}`; historyEmpty.hidden = false; }
+          });
+          row.append(button, renameButton, deleteButton);
+          historyList.append(row);
+        }
+      } catch (error) {
+        historyEmpty.textContent = `Histórico persistente indisponível. As conversas ficam apenas nesta sessão. (${error.message})`;
+        historyEmpty.hidden = false;
+        clearHistoryButton.disabled = true;
+      }
+    }
+    async function restoreConversation(id) {
+      if (activeRequest) return;
+      try {
+        const item = await Storage.get(id);
+        if (!item) return;
+        activeConversationId = item.id;
+        activeConversationCreatedAt = item.createdAt;
+        activeConversationTitle = item.title;
+        conversation.splice(0, conversation.length, ...item.messages);
+        messagesRegion.replaceChildren();
+        for (const message of conversation) addMessage(message.role, message.content);
+        document.querySelector('#welcome').hidden = conversation.length > 0;
+        setMenu(false);
+        await refreshHistory();
+      } catch (error) {
+        historyEmpty.textContent = `Não foi possível restaurar esta conversa: ${error.message}`;
+        historyEmpty.hidden = false;
+      }
+    }
+    clearHistoryButton.addEventListener('click', async () => {
+      if (activeRequest || !window.confirm('Apagar todas as conversas salvas neste dispositivo?')) return;
+      try {
+        await Storage.clear();
+        activeConversationId = null;
+        activeConversationCreatedAt = null;
+        activeConversationTitle = null;
+        conversation.length = 0;
+        messagesRegion.replaceChildren();
+        document.querySelector('#welcome').hidden = false;
+        await refreshHistory();
+      } catch (error) {
+        historyEmpty.textContent = `Falha ao limpar o histórico: ${error.message}`;
+        historyEmpty.hidden = false;
+      }
+    });
+    let activeStopper = null;
+    let activeAssistant = null;
+    let generationStopped = false;
+    stopButton.disabled = !runtimeModule?.InterruptableStoppingCriteria;
+    stopButton.addEventListener('click', () => {
+      if (!activeRequest || State.current !== State.values.GENERATING || (!activeStopper && !WorkerManager.interruptible)) return;
+      generationStopped = true;
+      State.transition(State.values.STOPPING);
+      if (WorkerManager.ready) WorkerManager.stop();
+      else activeStopper?.interrupt();
+    });
+    composer.addEventListener('submit', async event => {
+      event.preventDefault();
+      const text = messageInput.value.trim();
+      if (activeRequest || State.current !== State.values.MODEL_READY || !text || (!modelPipeline && !WorkerManager.ready)) return;
+      activeRequest = true;
+      generationStopped = false;
+      document.querySelector('#welcome').hidden = true;
+      messageInput.value = '';
+      conversation.push({ role: 'user', content: text });
+      addMessage('user', text);
+      void persistConversation();
+      activeAssistant = addMessage('assistant');
+      State.transition(State.values.GENERATING);
+      try {
+        let result;
+        if (WorkerManager.ready) {
+          stopButton.disabled = !WorkerManager.interruptible;
+          result = await WorkerManager.generate(conversation.map(item => ({ role: item.role, content: item.content })), generationSettings, chunk => {
+            activeAssistant.body.textContent += chunk;
+          });
+        } else {
+          const messages = ChatEngine.fitContext(conversation, generationSettings.systemPrompt, generationSettings.maxNewTokens);
+          const canInterrupt = typeof runtimeModule.InterruptableStoppingCriteria === 'function' && typeof runtimeModule.StoppingCriteriaList === 'function';
+          const stopper = canInterrupt ? new runtimeModule.InterruptableStoppingCriteria() : null;
+          activeStopper = stopper;
+          stopButton.disabled = !stopper;
+          const streamer = runtimeModule.TextStreamer ? new runtimeModule.TextStreamer(modelPipeline.tokenizer, {
+            skip_prompt: true,
+            callback_function: chunk => { activeAssistant.body.textContent += chunk; }
+          }) : undefined;
+          const options = {
+            max_new_tokens: generationSettings.maxNewTokens,
+            do_sample: true,
+            temperature: generationSettings.temperature,
+            top_p: generationSettings.topP,
+            repetition_penalty: 1.1,
+            ...(streamer ? { streamer } : {}),
+            ...(stopper ? { stopping_criteria: new runtimeModule.StoppingCriteriaList([stopper]) } : {})
+          };
+          result = await modelPipeline(messages, options);
+        }
+        const finalText = typeof result === 'string' ? result : ChatEngine.normalize(result);
+        if (finalText && !generationStopped) activeAssistant.body.textContent = finalText;
+        const savedText = activeAssistant.body.textContent;
+        if (savedText) conversation.push({ role: 'assistant', content: savedText });
+        void persistConversation();
+      } catch (error) {
+        activeAssistant.article.classList.add('error');
+        activeAssistant.body.textContent ||= 'A geração falhou. Confira o estado do modelo e tente novamente.';
+        const detail = document.createElement('div');
+        detail.className = 'error-note';
+        detail.textContent = error.message;
+        activeAssistant.article.append(detail);
+        if (State.current !== State.values.ERROR) State.transition(State.values.ERROR, error.message);
+        if (!modelPipeline && !WorkerManager.ready) {
+          loadModelButton.textContent = 'Recarregar modelo';
+          document.querySelector('#modelStatus').textContent = 'Worker indisponível após falha. Carregue o modelo novamente.';
+        }
+      } finally {
+        activeRequest = false;
+        activeStopper = null;
+        stopButton.disabled = true;
+        if (State.current === State.values.GENERATING || State.current === State.values.STOPPING) State.transition(State.values.MODEL_READY);
+        else if (State.current === State.values.ERROR && (modelPipeline || WorkerManager.ready)) State.transition(State.values.MODEL_READY);
+        activeAssistant = null;
+        messageInput.disabled = false;
+        messageInput.focus();
+        await refreshHistory();
+      }
+    });
+    void refreshHistory();
+  </script>
+</body>
+</html>
